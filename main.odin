@@ -199,15 +199,21 @@ parse_paragraph :: proc(parser: ^Parser) -> (Text, bool) {
 
 // Writes to buf, so make a copy if you don't want it to be modified
 parse_markdown :: proc(buf: []byte) -> [dynamic]Text {
-    // TODO: fix memory leak
+    // This function needs to allocate a buffer, but that buffer stores persistent data, so I can't just delete it!
+    // To solve this, I put the text into that buffer and allocate the persistent data into the function argument, so the caller has access to it and can delete it
+    // It was either that or awkwardly returning the buffer
+    text := make_dynamic_array_len([dynamic]byte, len(buf))
+    defer delete(text)
+    copy(text[:], buf)
+
     arena : mem.Arena
-    mem.arena_init(&arena, buf)
+    mem.arena_init(&arena, buf[:])
 
     texts := make_dynamic_array([dynamic]Text)
-    parser := Parser { string(buf), arena }
+    parser := Parser { string(text[:]), arena }
 
-    for text in parse_paragraph(&parser) {
-        append_elem(&texts, text)
+    for paragraph in parse_paragraph(&parser) {
+        append_elem(&texts, paragraph)
     }
 
     fmt.print(texts)
@@ -281,6 +287,7 @@ main :: proc() {
     defer delete(texts)
 
     raylib.SetConfigFlags({ .WINDOW_RESIZABLE })
+    raylib.SetTraceLogLevel(.ERROR)
     raylib.InitWindow(1280, 720, "Markdown")
     load_fonts()
 
