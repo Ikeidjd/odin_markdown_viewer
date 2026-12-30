@@ -253,13 +253,15 @@ draw_texts :: proc(texts: []Text, limit_scroll: bool = true) {
 
             w, h := **raylib.MeasureTextEx(font, word, font_size, 0)
 
-            if x + w > f32(raylib.GetScreenWidth()) - padding {
-                x = padding
-                y += h
-            } else if space_before {
+            if space_before {
                 codepoints : c.int = ' '
                 w2, _ := **raylib.MeasureTextCodepoints(font, &codepoints, 1, font_size, 0)
                 x += w2
+            }
+
+            if x + w > f32(raylib.GetScreenWidth()) - padding {
+                x = padding
+                y += h
             }
 
             if !limit_scroll do raylib.DrawTextEx(font, word, { x, y }, font_size, 0, text_color)
