@@ -220,11 +220,16 @@ parse_markdown :: proc(buf: []byte) -> [dynamic]Text {
     return texts
 }
 
-draw_texts :: proc(texts: []Text) {
+scroll : f32 = 0
+
+// This function does two passes: one to limit the scroll and one to draw
+// Initially, I limited the scroll after drawing
+// That meant that you could see a single frame where the scroll went too high up before readjusting, which looked kind of bad
+draw_texts :: proc(texts: []Text, limit_scroll: bool = true) {
     padding : f32 = 20
 
     x := padding
-    y := padding
+    y := scroll + padding
 
     for text in texts {
         tt, text := **text
@@ -253,7 +258,7 @@ draw_texts :: proc(texts: []Text) {
                 x += w2
             }
 
-            raylib.DrawTextEx(font, word, { x, y }, font_size, 0, text_color)
+            if !limit_scroll do raylib.DrawTextEx(font, word, { x, y }, font_size, 0, text_color)
             x += w
 
             space_before = true
@@ -264,11 +269,20 @@ draw_texts :: proc(texts: []Text) {
 
         if tt == .H1 || tt == .H2 {
             y += get_font_size(.H1) * 0.25
-            raylib.DrawRectangleV({ x, y }, { f32(raylib.GetScreenWidth()) - padding * 2, 1 }, raylib.GRAY)
+            if !limit_scroll do raylib.DrawRectangleV({ x, y }, { f32(raylib.GetScreenWidth()) - padding * 2, 1 }, raylib.GRAY)
         }
 
         y += get_font_size(.H1) * 0.5
     }
+
+    y -= f32(raylib.GetScreenHeight()) * 0.5
+
+    // This cannot be an if-else because the second if has to be able to undo the effects of the first
+    // This only matters for small files that take up less than half the screen
+    if y < 0 do scroll += -y
+    if scroll > 0 do scroll = 0
+
+    if limit_scroll do draw_texts(texts, limit_scroll=false)
 }
 
 main :: proc() {
@@ -295,9 +309,14 @@ main :: proc() {
     defer delete(data)
 
     for !raylib.WindowShouldClose() {
+        _, scroll_y := **raylib.GetMouseWheelMoveV()
+        scroll += scroll_y * 30
+
         raylib.BeginDrawing()
+
         raylib.ClearBackground(raylib.BLACK)
         draw_texts(texts[:])
+
         raylib.EndDrawing()
     }
 
