@@ -202,9 +202,13 @@ parse_markdown :: proc(buf: []byte) -> [dynamic]Text {
     // This function needs to allocate a buffer, but that buffer stores persistent data, so I can't just delete it!
     // To solve this, I put the text into that buffer and allocate the persistent data into the function argument, so the caller has access to it and can delete it
     // It was either that or awkwardly returning the buffer
-    text := make_dynamic_array_len([dynamic]byte, len(buf))
+    text := make_dynamic_array_len([dynamic]byte, len(buf) + 1)
     defer delete(text)
+
+    // I add a line feed at the end of the text, just in case it didn't have one already
+    // This prevents a potential index out of bounds error
     copy(text[:], buf)
+    text[len(text) - 1] = '\n'
 
     arena : mem.Arena
     mem.arena_init(&arena, buf[:])
